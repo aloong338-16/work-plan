@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lumen · 每日工作安排</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="projects.css" />
+  <link rel="stylesheet" href="daily.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark"><span></span><span></span><span></span></div>
+        <div>
+          <div class="brand-name">lumen</div>
+          <div class="brand-caption">work with intent</div>
+        </div>
+      </div>
+
+      <button class="create-button" id="openCreate" aria-label="新建任务" title="新建任务">
+        <i data-lucide="plus"></i>
+        <span>新建任务</span>
+        <kbd>N</kbd>
+      </button>
+
+      <nav class="nav-group">
+        <div class="nav-label">工作台</div>
+        <button class="nav-item active" data-view="today"><i data-lucide="sun-medium"></i><span>今日</span><b id="todayCount">0</b></button>
+        <button class="nav-item" data-view="calendar"><i data-lucide="calendar-days"></i><span>日历</span></button>
+        <button class="nav-item" data-view="inbox"><i data-lucide="inbox"></i><span>收集箱</span><b class="soft-count" id="inboxCount">0</b></button>
+        <button class="nav-item" data-view="logs"><i data-lucide="notebook-tabs"></i><span>工作记录</span><b class="soft-count" id="logCount">0</b></button>
+      </nav>
+
+      <nav class="nav-group">
+        <div class="nav-label">项目</div>
+        <div id="projectNav"></div>
+        <button class="nav-item project-link muted" data-view="projects" aria-label="管理项目" title="管理项目"><i data-lucide="chart-gantt" data-symbol="▤"></i><span>管理项目</span></button>
+      </nav>
+
+      <div class="sidebar-spacer"></div>
+      <div class="sync-card">
+        <div class="sync-icon"><i data-lucide="refresh-cw"></i></div>
+        <div>
+          <strong>工作记录同步</strong>
+          <span id="syncStatusText">尚未连接 · 等待设置</span>
+        </div>
+        <button class="icon-button small" id="syncSettingsButton" aria-label="同步设置"><i data-lucide="settings-2"></i></button>
+      </div>
+      <div class="profile">
+        <div class="avatar">本</div>
+        <div class="profile-copy"><strong>本地工作区</strong><span>数据保存在当前浏览器</span></div>
+        <button class="icon-button" id="profileMenuButton" aria-label="更多"><i data-lucide="more-horizontal"></i></button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="breadcrumbs"><span>工作台</span><i data-lucide="chevron-right"></i><strong>今日</strong></div>
+        <div class="top-actions">
+          <button class="date-jump" id="dateJump" aria-label="日历"><i data-lucide="calendar" data-symbol="▦"></i><span id="dateLabel"></span><i data-lucide="chevron-down"></i></button>
+          <button class="icon-button" id="previewSync" aria-label="同步预览" title="同步预览"><i data-lucide="refresh-cw"></i></button>
+          <button class="avatar top-avatar" title="工作区与备份" aria-label="工作区与备份">本</button>
+        </div>
+      </header>
+
+      <section class="page-intro">
+        <div>
+          <div class="eyebrow" id="dateEyebrow"></div>
+          <h1>把今天，安排得刚刚好。</h1>
+          <p id="todaySummary">还没有安排任务。先把今天最重要的一件事放进来。</p>
+        </div>
+        <div class="intro-actions">
+          <button class="secondary-button" id="reviewButton"><i data-lucide="sparkles"></i>开始日计划</button>
+          <button class="primary-button" id="focusButton"><i data-lucide="play"></i><span>进入专注</span></button>
+        </div>
+      </section>
+
+      <div class="workspace-grid">
+        <section class="timeline-panel">
+          <div class="panel-toolbar">
+            <div class="toolbar-tabs">
+              <button class="toolbar-tab active" data-tab="timeline">时间轴</button>
+              <button class="toolbar-tab" data-tab="list">列表</button>
+              <button class="toolbar-tab" data-tab="projects">项目视图</button>
+            </div>
+            <div class="toolbar-actions">
+              <span class="capacity"><i data-lucide="clock-3"></i><span id="capacityLabel">0h / 8h</span></span>
+              <label class="toolbar-filter" aria-label="任务筛选"><i data-lucide="sliders-horizontal"></i><select id="taskFilterSelect"><option value="all">全部任务</option><option value="incomplete">未完成</option><option value="completed">已完成</option></select></label>
+              <button class="icon-button" id="moreActionsButton" aria-label="更多操作"><i data-lucide="more-horizontal"></i></button>
+            </div>
+          </div>
+
+          <div class="timeline">
+            <div class="current-time"><span>09:42</span><i></i></div>
+            <div class="empty-state timeline-empty" id="taskEmptyState"><i data-lucide="calendar-plus"></i><strong>今天还没有任务</strong><span>点击左上角“新建任务”，安排你的第一件事。</span></div>
+            <div class="time-row"><span class="time-label">09:00</span><div class="grid-line"></div></div>
+            <div class="time-row"><span class="time-label">11:00</span><div class="grid-line"></div></div>
+            <div class="time-row"><span class="time-label">13:00</span><div class="grid-line"></div></div>
+            <div class="break-block"><i data-lucide="coffee"></i><span>午间休息</span><small>13:00 — 14:00</small></div>
+
+            <div class="time-row"><span class="time-label">14:00</span><div class="grid-line"></div></div>
+            <div class="time-row"><span class="time-label">16:00</span><div class="grid-line"></div></div>
+          </div>
+        </section>
+
+        <aside class="right-rail">
+          <section class="focus-card">
+            <div class="card-heading"><div><span class="section-kicker">TODAY AT A GLANCE</span><h2>今天的节奏</h2></div><button class="icon-button" aria-label="更多"><i data-lucide="more-horizontal"></i></button></div>
+            <div class="focus-metric"><strong id="completionPercent">0</strong><span>%</span><p>计划完成度</p></div>
+            <div class="ring-wrap"><div class="progress-ring" id="progressRing"><div><strong id="plannedHours">0h</strong><span>已安排</span></div></div><div class="ring-legend"><div><span class="legend-dot cyan"></span><span>专注工作</span><b id="focusHours">0h</b></div><div><span class="legend-dot amber"></span><span>沟通协作</span><b id="communicationMinutes">0m</b></div><div><span class="legend-dot muted-dot"></span><span>留白时间</span><b id="freeHours">8h</b></div></div></div>
+            <div class="quote"><i data-lucide="quote"></i><p>“先决定今天不做什么，剩下的事情会更清晰。”</p></div>
+          </section>
+
+          <section class="project-card">
+            <div class="card-heading"><div><span class="section-kicker">PROJECT PULSE</span><h2>项目进展</h2></div><button class="text-button">查看全部 <i data-lucide="arrow-up-right"></i></button></div>
+            <div id="projectPulseBody" class="empty-card-copy">还没有项目。先创建一个项目，再把任务归档进去。</div>
+          </section>
+
+          <section class="note-card">
+            <div class="card-heading"><div><span class="section-kicker">WORK LOG</span><h2>今天做了什么</h2></div><span class="autosave">自动保存</span></div>
+            <textarea id="workNote" placeholder="记录一个进展、一个决定，或值得留下的细节…"></textarea>
+            <div class="note-footer"><button class="sync-toggle" id="syncToggle" aria-pressed="false"><span></span><i data-lucide="send"></i>允许同步本日小记</button><span id="saveState">本地保存</span></div>
+          </section>
+        </aside>
+      </div>
+      <div id="secondaryView" hidden></div>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="modalBackdrop" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal-header"><div><span class="section-kicker">NEW TASK</span><h2 id="modalTitle">安排一个新任务</h2></div><button class="icon-button" id="closeModal" aria-label="关闭"><i data-lucide="x"></i></button></div>
+      <div id="taskHistory" hidden></div>
+      <form id="taskForm">
+        <input type="hidden" name="taskId" />
+        <label class="field-label">任务名称<input name="title" required placeholder="例如：准备产品评审材料" /></label>
+        <label class="field-label">安排日期<input name="date" type="date" /></label>
+        <div class="field-row"><label class="field-label">开始时间<input name="start" type="time" value="09:00" /></label><label class="field-label">结束时间<input name="end" type="time" value="10:00" /></label></div>
+        <label class="field-label">预计时长<select name="duration"><option>30 分钟</option><option selected>1 小时</option><option>1 小时 30 分钟</option><option>2 小时</option></select></label>
+        <label class="field-label">关联项目<select name="project" id="taskProjectSelect"><option>不关联项目</option></select></label>
+        <label class="field-label">当前进度 (%)<input name="progress" type="number" min="0" max="100" step="1" value="0" required list="progressLevels" /></label>
+        <datalist id="progressLevels"><option value="0"><option value="25"><option value="50"><option value="75"><option value="100"></datalist>
+        <label class="field-label">任务备注<textarea name="note" rows="3" placeholder="记录这个任务的背景、产出或下一步…"></textarea></label>
+        <div class="form-options"><label class="check-line"><input type="checkbox" name="sync" /><span class="custom-check"></span><span>允许同步执行记录</span></label><label class="check-line"><input type="checkbox" name="private" /><span class="custom-check"></span><span>仅自己可见</span></label></div>
+        <p id="scopeHint" class="modal-help"></p>
+        <div class="modal-actions"><button type="button" class="danger-button" id="deleteTaskButton" hidden><i data-lucide="trash-2"></i>删除任务</button><span class="modal-action-spacer"></span><button type="button" class="secondary-button" id="cancelModal">取消</button><button type="submit" class="primary-button"><i data-lucide="plus"></i><span id="submitTaskLabel">添加任务</span></button></div>
+      </form>
+    </section>
+  </div>
+
+  <dialog class="modal" id="projectDialog" aria-labelledby="projectDialogTitle">
+    <div class="modal-header">
+      <h2 id="projectDialogTitle">新建项目</h2>
+      <button class="icon-button" type="button" data-close-project aria-label="关闭" title="关闭"><i data-lucide="x" data-symbol="×"></i></button>
+    </div>
+    <form id="projectForm">
+      <input type="hidden" name="projectId" />
+      <label class="field-label">项目名称<input name="name" autocomplete="off" required pattern=".*\S.*" autofocus /></label>
+      <fieldset class="project-colors">
+        <legend>项目颜色</legend>
+        <label class="cyan" title="青绿色"><input type="radio" name="color" value="cyan" aria-label="青绿色" checked /></label>
+        <label class="violet" title="紫色"><input type="radio" name="color" value="violet" aria-label="紫色" /></label>
+        <label class="amber" title="琥珀色"><input type="radio" name="color" value="amber" aria-label="琥珀色" /></label>
+        <label class="slate" title="灰色"><input type="radio" name="color" value="slate" aria-label="灰色" /></label>
+      </fieldset>
+      <div class="field-row">
+        <label class="field-label">计划开始（可选）<input type="date" name="startDate" /></label>
+        <label class="field-label">截止日期（可选）<input type="date" name="dueDate" /></label>
+      </div>
+      <label class="share-option"><input type="checkbox" name="sync" />允许本项目的任务同步到工记</label>
+      <div class="modal-actions">
+        <button type="button" class="danger-button" data-delete-project hidden><i data-lucide="trash-2"></i>删除项目</button>
+        <span class="modal-action-spacer"></span>
+        <button type="button" class="secondary-button" data-close-project>取消</button>
+        <button class="primary-button" id="projectSubmitLabel">创建项目</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="entryDialog" class="modal" aria-labelledby="entryName">
+    <div class="modal-header">
+      <div><span class="section-kicker">执行记录</span><h2 id="entryName"></h2></div>
+      <button class="icon-button" type="button" data-dismiss aria-label="关闭"><i data-lucide="x"></i></button>
+    </div>
+    <form id="entryForm">
+      <div class="field-row">
+        <label class="field-label">工作日期<input type="date" name="date" required /></label>
+        <label class="field-label">分类<input name="category" list="categories" placeholder="其他" /></label>
+        <datalist id="categories"><option value="开发"><option value="测试"><option value="沟通"><option value="设计"><option value="文档"></datalist>
+      </div>
+      <div class="field-row">
+        <label class="field-label">当日实际用时（分钟）<input type="number" min="0" max="1440" name="minutes" required /></label>
+        <label class="field-label">当日进度（%）<input type="number" list="progressLevels" min="0" max="100" name="progress" required /></label>
+      </div>
+      <label class="field-label">做了什么<textarea rows="3" name="content" required autofocus></textarea></label>
+      <label class="field-label">成果与交付<input name="output" /></label>
+      <label class="field-label">遇到的阻碍<input name="blocker" /></label>
+      <label class="field-label">下一步<input name="next" /></label>
+      <label class="share-option"><input type="checkbox" name="share" />允许同步这条记录</label>
+      <p class="modal-help" id="entryHint" role="status"></p>
+      <div class="modal-actions">
+        <button class="secondary-button" type="button" data-dismiss>取消</button>
+        <button class="primary-button" id="saveEntry"><i data-lucide="check"></i>保存记录</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="modal-backdrop" id="syncModalBackdrop" hidden>
+    <section class="modal compact-modal" role="dialog" aria-modal="true" aria-labelledby="syncModalTitle">
+      <div class="modal-header"><div><span class="section-kicker">SYNC SETTINGS</span><h2 id="syncModalTitle">工作记录同步</h2></div><button class="icon-button" id="closeSyncModal" aria-label="关闭"><i data-lucide="x"></i></button></div>
+      <form id="syncForm">
+        <div class="field-row">
+          <label class="field-label">工作月份<input name="month" type="month" required /></label>
+          <label class="field-label">发送至<select name="target"><option value="file">工记联动文件</option><option value="api">自定义接口</option></select></label>
+        </div>
+        <div id="apiFields" hidden>
+          <label class="field-label">同步接口地址<input name="endpoint" type="url" placeholder="https://example.com/api/work-log" /></label>
+          <label class="field-label">令牌（可选，仅本次使用）<input name="token" autocomplete="off" type="password" /></label>
+        </div>
+        <p id="syncDestination" class="modal-help"></p>
+        <div class="preview-tools"><label><input type="checkbox" id="selectAll" /> 全选</label><span id="syncCount"></span></div>
+        <div id="syncPreview"></div>
+        <p id="syncFeedback" role="status"></p>
+        <div class="modal-actions"><button type="button" class="secondary-button" id="cancelSyncModal">关闭</button><button type="submit" class="primary-button" id="sendSelected"><i data-lucide="send"></i>同步所选</button></div>
+      </form>
+    </section>
+  </div>
+
+  <input type="file" id="backupInput" accept="application/json" hidden />
+  <div class="toast" id="toast"><i data-lucide="check-circle-2"></i><span>已添加到今天的计划</span></div>
+  <script src="icons.js"></script>
+  <script src="daily.js"></script>
+  <script src="projects.js"></script>
+  <script src="app.js"></script>
+  <script src="entries.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+node_modules/
+.DS_Store
+*.log
+*.local
+.env*
+playwright-report/
+test-results/
+screenshots/
+*.json
+!package.json
+!package-lock.json
+work-report-*.md
+工记恢复密钥*.txt
