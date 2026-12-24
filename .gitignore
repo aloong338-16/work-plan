@@ -6,8 +6,11 @@ node_modules/
 playwright-report/
 test-results/
 screenshots/
+/artifacts/
+/personal/
 *.json
 !package.json
 !package-lock.json
 work-report-*.md
+work-plan-recovery-*.txt
 工记恢复密钥*.txt

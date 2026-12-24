@@ -11,7 +11,7 @@ const check = (name, fn) => {
 };
 
 check("required app files exist", () => {
-  for (const file of ["index.html", "styles.css", "app.js", "projects.css", "projects.js", "package.json"]) {
+  for (const file of ["index.html", "styles.css", "app.js", "projects.css", "projects.js", "link.js", "package.json"]) {
     assert.equal(fs.existsSync(path.join(root, file)), true, `${file} is missing`);
   }
 });
@@ -19,7 +19,10 @@ check("required app files exist", () => {
 check("main interaction hooks are present", () => {
   const html = read("index.html");
   const app = read("app.js");
-  for (const id of ["openCreate", "taskForm", "workNote", "syncToggle", "focusButton", "secondaryView", "projectNav", "taskEmptyState", "deleteTaskButton", "logCount", "taskFilterSelect", "moreActionsButton", "backupInput", "syncSettingsButton", "syncModalBackdrop", "syncForm", "capacityLabel", "progressRing"]) {
+  for (const id of ["openCreate", "taskForm", "workNote", "syncToggle", "focusButton", "secondaryView", "projectNav", "taskEmptyState", "deleteTaskButton", "logCount", "taskFilterSelect", "moreActionsButton", "backupInput", "syncSettingsButton", "syncDialog", "checkLinkFile", "capacityLabel", "progressRing"]) {
+    assert.match(html, new RegExp(`id="${id}"`), `${id} is not in the HTML`);
+  }
+  for (const id of ["profileDialog", "profileForm", "profileId", "copyProfileId"]) {
     assert.match(html, new RegExp(`id="${id}"`), `${id} is not in the HTML`);
   }
   assert.match(html, /name="end" type="time"/, "task end time input is not in the HTML");
@@ -30,7 +33,7 @@ check("main interaction hooks are present", () => {
 });
 
 check("app scripts parse successfully", () => {
-  for (const file of ["app.js", "projects.js"]) assert.doesNotThrow(() => new Function(read(file)));
+  for (const file of ["app.js", "projects.js", "entries.js", "link.js"]) assert.doesNotThrow(() => new Function(read(file)));
 });
 
 console.log(`PASS ${checks.length} smoke checks`);

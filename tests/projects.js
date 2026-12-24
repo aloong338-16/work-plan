@@ -25,11 +25,18 @@ async function exercise(browser, width) {
   await page.route(/^https?:/, (route) => route.abort());
   await page.clock.setFixedTime(new Date(2028, 1, 29, 10, 30));
   await page.goto(url);
+  await page.locator("#authUsername").fill(`project${width}`);
+  await page.locator("#authDisplayName").fill(`项目测试${width}`);
+  await page.locator("#authPassword").fill("test-password-1");
+  await page.locator("#authConfirm").fill("test-password-1");
+  await page.locator("#authForm button[type=submit]").click();
+  await page.locator("#appShell").waitFor({ state: "visible" });
   const el = (selector) => page.locator(selector);
   const click = (selector) => el(selector).first().click();
   const project = (name) => el(`#projectForm [name="${name}"]`);
   const task = (name) => el(`#taskForm [name="${name}"]`);
-  const store = () => page.evaluate(() => JSON.parse(localStorage.getItem("lumen-work-plan-v2")));
+  const store = () => page.evaluate(() => JSON.parse(localStorage.getItem(
+    `lumen-work-plan-v2:${JSON.parse(sessionStorage.getItem("lumen-work-plan-session-v1"))[0]}`)));
   const screenshot = async (view) => {
     if (process.env.PLAN_SHOTS) {
       await page.screenshot({ path: join(process.env.PLAN_SHOTS, `${view}-${width}.png`), fullPage: true });
@@ -41,17 +48,15 @@ async function exercise(browser, width) {
     await task("title").fill(title);
     await task("date").fill(day);
     await task("start").fill(start);
-    await task("duration").selectOption({ label: "1 小时 30 分钟" });
+    await task("duration").fill("90");
     await task("progress").fill(String(value));
     await click("#submitTaskLabel");
     assert.equal(await el("#modalBackdrop").isVisible(), false);
     assert.equal((await store()).tasks.at(-1).progress, value, `${title}: saved progress`);
   };
   try {
-    await click('[data-view="projects"]');
-    assert.equal(await el(".project-board h1").textContent(), "管理项目");
-    assert.equal(await el(".g-row").count(), 0);
-    await click("[data-new-project]");
+    await click("#homeNewProject");
+    assert.equal(await el("#projectDialogTitle").textContent(), "新建项目");
     await project("name").fill("产品体验优化与交付");
     await project("startDate").fill("2028-02-27");
     await project("dueDate").fill("2028-02-23");
@@ -59,6 +64,10 @@ async function exercise(browser, width) {
     assert.ok(await el("#projectDialog").isVisible());
     await project("dueDate").fill("2028-03-01");
     await click("#projectSubmitLabel");
+    assert.ok(await el(".page-intro").isVisible(), "home project creation stays on the home view");
+    assert.match(await el("#projectPulseBody").textContent(), /产品体验优化与交付/);
+    await click('[data-view="projects"]');
+    assert.equal(await el(".project-board h1").textContent(), "管理项目");
     await add("整理调研笔记", "2028-02-28", "09:00", 100);
     await add("设计评审与反馈", "2028-02-29", "10:15", 40);
     await add("发布准备", "2028-03-02", "14:00", 10);
@@ -91,10 +100,12 @@ async function exercise(browser, width) {
     const hour = await el(".g-ticks span").first().boundingBox();
     assert.ok(Math.abs(bar.x - hour.x - 10.25 * hour.width) < 1);
     assert.ok(Math.abs(bar.width - 1.5 * hour.width) < 1);
+    const selectedId = await el(".task-bar").first().getAttribute("data-task-id");
+    const selectedTitle = (await store()).tasks.find(item => item.id === selectedId).title;
     await click(".task-bar");
-    assert.equal(await task("title").inputValue(), "设计评审与反馈");
-    await task("progress").fill("64");
-    await click("#submitTaskLabel");
+    assert.equal(await el("#entryName").textContent(), selectedTitle);
+    assert.equal(await el("#entryDialog").isVisible(), true);
+    await click("#entryDialog [data-dismiss]");
     await click('[data-scale="month"]');
     assert.equal(await el(".g-ticks button").count(), 29);
     await click('[data-step="1"]');
@@ -110,11 +121,16 @@ async function exercise(browser, width) {
     await click("[data-fold]");
     await checkWidth(page);
     await screenshot("tree");
-    await el(".board-task").nth(1).click();
-    assert.equal(await task("progress").inputValue(), "64");
+    await click('[data-view="today"]');
+    const designTask = (await store()).tasks.find(item => item.title === "设计评审与反馈");
+    await el(`[data-task-id="${designTask.id}"] [data-task-action="edit"]`).click();
+    assert.equal(await task("title").inputValue(), "设计评审与反馈");
+    await task("progress").fill("64");
     await task("private").check({ force: true });
     await click("#submitTaskLabel");
-    assert.match(await el(".board-task").nth(1).textContent(), /仅自己可见/);
+    await click('[data-view="projects"]');
+    await click('[data-mode="tree"]');
+    assert.match(await el(`.project-board [data-task-id="${designTask.id}"]`).textContent(), /仅自己可见/);
     await click(".board-project");
     assert.equal(await el(".project-board h1").textContent(), "产品体验优化与交付");
     await click('[data-mode="list"]');
@@ -127,14 +143,23 @@ async function exercise(browser, width) {
     await page.reload();
     await click("#projectPulseBody button");
     assert.equal(await el(".project-board h1").textContent(), "交付 & 验收");
-    assert.match(await el(".g-task").nth(1).textContent(), /64%/);
-    await click("[data-edit-project]");
+    assert.match(await el(`.project-board [data-task-id="${designTask.id}"]`).first().textContent(), /64%/);
+    const shortcut = ".board-actions [data-remove-project]";
+    page.once("dialog", (dialog) => dialog.dismiss());
+    await click(shortcut);
+    assert.equal((await store()).projects.length, 1);
+    if (width === 390) await click("[data-edit-project]");
     page.once("dialog", (dialog) => dialog.accept());
-    await click("[data-delete-project]");
+    await click(width === 390 ? "[data-delete-project]" : shortcut);
     assert.equal((await store()).projects.length, 0);
     assert.equal(await el(".g-task").count(), 3);
     await click("[data-inbox]");
     assert.equal(await el(".secondary-task").count(), 3);
+    await click('[data-view="trash"]');
+    await click('[aria-label="恢复项目"]');
+    assert.equal((await store()).projects[0].name, "交付 & 验收");
+    await click('[data-view="inbox"]');
+    assert.equal(await el(".secondary-task").count(), 0);
     assert.deepEqual(errors, []);
     console.log(`PASS ${width}px: empty workspace, project dates, Gantt geometry, filters, tree, editing, storage, inbox`);
   } catch (error) {

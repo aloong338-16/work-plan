@@ -58,7 +58,7 @@ const projectBoard = (() => {
       tasks.sort((a, b) => `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`));
       group.done = tasks.filter((task) => pct(task) === 100).length;
       group.progress = tasks.length ? Math.round(tasks.reduce((sum, task) => sum + pct(task), 0) / tasks.length) : 0;
-      const dates = tasks.map((task) => task.date).filter(validDate);
+      const dates = tasks.flatMap((task) => [task.date, taskLastDate(task)]).filter(validDate).sort();
       // Infer missing bounds only. A task outside an explicit plan must not expand it.
       group.start = group.from || dates[0] || group.to;
       group.end = group.to || dates.at(-1) || group.from;
@@ -120,10 +120,19 @@ const projectBoard = (() => {
 
   const progress = (value) =>
     `<span class="board-progress"><span><i style="width:${value}%"></i></span><b>${value}%</b></span>`;
-  const warning = (group, task) => outOfPlan(group, task.date) ? '<span class="plan-warning">计划外</span>' : "";
-  const taskInfo = (task) => `${task.date} · ${task.start || ""}–${task.end || ""}`;
+  const warning = (group, task) => outOfPlan(group, task.date) || outOfPlan(group, taskLastDate(task))
+    ? '<span class="plan-warning">计划外</span>' : "";
+  const taskInfo = (task) => {
+    const end = taskEnd(task);
+    return `${task.date} · ${task.start || ""}–${end.date > task.date ? `${end.date} ` : ""}${end.time}`;
+  };
   const taskState = (task) => task.private ? "仅自己可见" : Daily.allowed(state, task) ? "允许同步" : "不同步";
-  const editProject = (group) => group.id ? tool(`data-edit-project="${escapeHtml(group.id)}"`, "编辑项目", "pencil", "✎") : "";
+  const projectTools = (group) => {
+    if (!group.id) return "";
+    const id = escapeHtml(group.id);
+    return tool(`data-edit-project="${id}"`, "编辑项目", "pencil", "✎") +
+      tool(`data-remove-project="${id}"`, "删除项目", "trash-2", "");
+  };
   const addTask = (group) => tool(`data-add-task="${escapeHtml(group.id)}"`, "新建任务", "plus", "+");
   const projectLink = (group) => group.id ? `data-project-id="${escapeHtml(group.id)}"` : "data-inbox";
   const fold = (group) => {
@@ -146,13 +155,13 @@ const projectBoard = (() => {
           ${progress(value)}
         </button></li>`;
       }).join("");
-      return `<section class="board-group tone-${group.color}">
+      return `<section class="board-group project-tone" style="${projectTone(group.color)}">
         <div class="board-root">${fold(group)}
           <button class="board-project" ${projectLink(group)}>
-            <span class="project-dot ${group.color}"></span>
+            ${colorDot(group.color)}
             <span class="board-copy"><strong>${name}</strong><small>${range} · 已完成 ${group.done}/${group.tasks.length}</small></span>
             ${progress(group.progress)}
-          </button>${addTask(group)}${editProject(group)}
+          </button>${addTask(group)}${projectTools(group)}
         </div>
         ${collapsed.has(group.id) ? "" : children ? `<ul>${children}</ul>` : '<p class="board-none">暂无任务</p>'}
       </section>`;
@@ -177,8 +186,8 @@ const projectBoard = (() => {
       if (!start || end < window.start || start > window.end) return null;
       if (hourly) {
         if (!task) return [0, 100];
-        const min = timeToMinutes(task.start);
-        return [min / 14.4, Math.min(1440 - min, taskMinutes(task)) / 14.4];
+        const min = task.date < anchor ? 0 : timeToMinutes(task.start);
+        return [min / 14.4, taskMinutesOnDate(task, anchor) / 14.4];
       }
       const left = dates.indexOf(start < window.start ? window.start : start);
       const right = dates.indexOf(end > window.end ? window.end : end);
@@ -186,7 +195,7 @@ const projectBoard = (() => {
     };
     const track = (group, task) => {
       const start = task ? task.date : group.start;
-      const end = task ? task.date : group.end;
+      const end = task ? taskLastDate(task) : group.end;
       const coords = position(start, end, task);
       if (!coords) return `<div class="g-track"><small>${start ? "计划在此时段外" : "未排期"}</small></div>`;
       const value = task ? pct(task) : group.progress;
@@ -202,18 +211,18 @@ const projectBoard = (() => {
         <div class="g-row">
           <div class="g-label g-task-label">
             <button class="g-task" data-task-id="${escapeHtml(task.id)}" title="${escapeHtml(task.title)}">
-              <span class="board-copy"><strong>${escapeHtml(task.title)}</strong><small>${short(task.date)} · ${escapeHtml(task.start)}–${escapeHtml(task.end)} ${warning(group, task)}</small></span>
+              <span class="board-copy"><strong>${escapeHtml(task.title)}</strong><small>${escapeHtml(taskInfo(task))} ${warning(group, task)}</small></span>
               <b>${pct(task)}%</b>
             </button>
             ${tool("data-locate", "定位任务时段", "locate-fixed", "◎")}
           </div>${track(group, task)}
         </div>`).join("");
-      return `<div class="tone-${group.color}">
+      return `<div class="project-tone" style="${projectTone(group.color)}">
         <div class="g-row g-group"><div class="g-label">${fold(group)}
           <button class="board-copy" ${projectLink(group)} title="${escapeHtml(group.name)} · ${rangeText(group.start, group.end)}">
-            <strong><span class="project-dot ${group.color}"></span>${escapeHtml(group.name)}</strong>
+            <strong>${colorDot(group.color)}${escapeHtml(group.name)}</strong>
             <small>${group.progress}% · ${group.done}/${group.tasks.length} 已完成</small>
-          </button>${addTask(group)}${editProject(group)}
+          </button>${addTask(group)}${projectTools(group)}
         </div>${track(group)}</div>${children}
       </div>`;
     }).join("");
@@ -239,7 +248,7 @@ const projectBoard = (() => {
     const done = tasks.filter((task) => pct(task) === 100).length;
     const groups = all.filter((group) => {
       group.shown = group.tasks.filter((task) => (!unfinished || pct(task) < 100) &&
-        (!scoped() || inside(task.date, window)));
+        (!scoped() || (task.date <= window.end && taskLastDate(task) >= window.start)));
       if (group.shown.length) return true;
       if (unfinished) return false;
       if (!scoped() || !group.start) return true;
@@ -259,7 +268,7 @@ const projectBoard = (() => {
           <p>${summary} · 完成 ${done}/${tasks.length} · 计划 ${formatMinutes(tasks.reduce((sum, task) => sum + taskMinutes(task), 0))}</p>
         </div>
         <div class="board-actions">
-          ${project ? editProject(all[0]) : `<button class="secondary-button" data-new-project>${icon("folder-plus", "+")}新建项目</button>`}
+          ${project ? projectTools(all[0]) : `<button class="secondary-button" data-new-project>${icon("folder-plus", "+")}新建项目</button>`}
           <button class="primary-button" data-secondary-action="new-task">${icon("plus", "+")}新建任务</button>
         </div>
       </div>
@@ -272,7 +281,7 @@ const projectBoard = (() => {
     const viewport = $(".g-scroll", root);
     if (viewport) {
       if (centerChart || !previous) {
-        const hour = shown.length ? Math.min(...shown.map((task) => timeToMinutes(task.start))) / 60 : 9;
+        const hour = shown.length ? Math.min(...shown.map((task) => task.date < anchor ? 0 : timeToMinutes(task.start))) / 60 : 9;
         const focus = shown.some((task) => task.date === anchor) ? anchor : shown[0]?.date || anchor;
         const index = scale === "day" ? hour : scale === "week"
           ? (dateObject(focus).getDay() || 7) - 1 : dateObject(focus).getDate() - 1;
